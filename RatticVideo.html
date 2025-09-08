@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RatticVideo Editor</title>
+  <script src="https://unpkg.com/ratticvideo"></script>
+  <style>
+    body { font-family: sans-serif; padding: 1rem; background: #111; color: #eee; }
+    canvas { display: block; max-width: 100%; border: 1px solid #444; }
+    input { margin: 0.5rem 0; }
+  </style>
+</head>
+<body>
+  <h2>🎬 RatticVideo Demo</h2>
+
+  <label>Upload Video: <input type="file" id="videoFile" accept="video/*"></label><br>
+  <label>Upload Image: <input type="file" id="imageFile" accept="image/*"></label><br>
+  <label>Upload Audio: <input type="file" id="audioFile" accept="audio/*"></label><br>
+  
+  <button id="addLayer">➕ Add Layer</button>
+  <button id="render">📥 Download Video</button>
+  <br><br>
+
+  <canvas id="preview" width="640" height="360"></canvas>
+
+  <script>
+    const canvas = document.getElementById("preview");
+    const ctx = canvas.getContext("webgl2");
+    const rv = new RatticVideo(ctx);
+
+    let layers = [];
+
+    async function fileToURL(file) {
+      return new Promise(res => {
+        const url = URL.createObjectURL(file);
+        res(url);
+      });
+    }
+
+    document.getElementById("addLayer").onclick = async () => {
+      if (layers.length >= 100) {
+        alert("Maximum 100 layers!");
+        return;
+      }
+
+      const vfile = document.getElementById("videoFile").files[0];
+      const ifile = document.getElementById("imageFile").files[0];
+      const afile = document.getElementById("audioFile").files[0];
+
+      if (!vfile && !ifile && !afile) {
+        alert("Please upload at least one file");
+        return;
+      }
+
+      let src = null;
+      if (vfile) src = await fileToURL(vfile);
+      else if (ifile) src = await fileToURL(ifile);
+
+      const layer = rv.addLayer({
+        source: src,
+        audio: afile ? await fileToURL(afile) : null,
+        start: 0,   // snip start
+        end: 10,    // snip end (seconds)
+        effects: {
+          hue: 180,             // h (0-360)
+          saturation: 50,       // s (-100 to 100)
+          fisheye: 0.3,         // -1 to 1
+          mirrorX: true,
+          mirrorY: false,
+          shake: {x: 2, y: 2},  // horizontal 0–10, vertical 0–10
+          swirl: 3,             // -10 to 10
+          tileScale: 1.2,       // 0–10
+          invert: true,
+          waves: {x: 2.0, y: 1.5} // 0–6.284
+        },
+        keyframes: [
+          { time: 0, props: { hue: 0 } },
+          { time: 5, props: { hue: 180 } },
+          { time: 10, props: { hue: 360 } }
+        ]
+      });
+
+      layers.push(layer);
+    };
+
+    document.getElementById("render").onclick = async () => {
+      const blob = await rv.render({
+        width: 640,
+        height: 360,
+        duration: 10,
+        framerate: 30
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "output.mp4";
+      a.click();
+    };
+
+    rv.startPreview();
+  </script>
+</body>
+</html>
